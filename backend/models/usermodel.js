@@ -5,6 +5,7 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
     unique: true,
+    match: [/^[a-zA-Z0-9._]+$/, 'Username can only contain alphanumeric characters, dots (.) and underscores (_)']
   },
   email: {
     type: String,
@@ -22,7 +23,16 @@ const userSchema = new mongoose.Schema({
   bio: {
     type: String,
     default: "",
-  }
+  },
+  followers: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  following: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }]
 }, { timestamps: true });
 
 module.exports = mongoose.model('User', userSchema);
+

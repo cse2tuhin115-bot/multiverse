@@ -1,9 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const Message = require('../models/messagemodel');
+const auth = require('../middleware/auth');
 
 // Get messages between two users
-router.get('/:user1Id/:user2Id', async (req, res) => {
+router.get('/:user1Id/:user2Id', auth, async (req, res) => {
+  if (req.userId !== req.params.user1Id && req.userId !== req.params.user2Id) {
+    return res.status(403).json({ message: 'You can only view your own messages' });
+  }
+  
   try {
     const messages = await Message.find({
       $or: [
@@ -19,9 +24,9 @@ router.get('/:user1Id/:user2Id', async (req, res) => {
 });
 
 // Send a message
-router.post('/', async (req, res) => {
+router.post('/', auth, async (req, res) => {
   const message = new Message({
-    senderId: req.body.senderId,
+    senderId: req.userId,
     receiverId: req.body.receiverId,
     text: req.body.text
   });

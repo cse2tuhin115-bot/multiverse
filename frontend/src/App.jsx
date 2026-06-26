@@ -1,48 +1,59 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Login from './pages/Login';
 import Feed from './pages/Feed';
 import Profile from './pages/Profile';
 import Messages from './pages/Messages';
 import Navbar from './components/Navbar';
+import UserProfileModal from './components/UserProfileModal';
 
 export default function App() {
-  // State to hold the logged-in user's information
   const [user, setUser] = useState(null);
+  const [viewingProfileId, setViewingProfileId] = useState(null);
+  const [activeChatUser, setActiveChatUser] = useState(null);
 
-  // Runs once on component mount to check if user is already logged in (saved in localStorage)
+  const navigate = useNavigate();
+
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
-    if (storedUser) setUser(JSON.parse(storedUser));
+    const token = localStorage.getItem('token');
+    if (storedUser && token) {
+      setUser(JSON.parse(storedUser));
+    }
   }, []);
 
   return (
-    // Router provides the navigation context for the application
-    <Router>
-      <div className="h-screen flex flex-col text-white relative overflow-hidden bg-[#0f172a]">
-        {/* Ambient Glows */}
-        <div className="absolute top-[-10%] left-[-10%] w-[40vw] h-[40vw] rounded-full bg-gradient-to-tr from-blue-900/20 to-teal-600/10 blur-[120px] z-0 mix-blend-screen"></div>
-        <div className="absolute bottom-[-20%] right-[-10%] w-[50vw] h-[50vw] rounded-full bg-gradient-to-bl from-indigo-900/20 to-purple-800/10 blur-[150px] z-0 mix-blend-screen"></div>
+    <div className="h-screen flex flex-col text-white relative overflow-hidden bg-slate-950 animate-fadeIn">
+      {/* Premium Ambient Background */}
+      <div className="absolute top-[-20%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-indigo-900/20 blur-[120px] mix-blend-screen animate-float pointer-events-none"></div>
+      <div className="absolute bottom-[-20%] right-[-10%] w-[60vw] h-[60vw] rounded-full bg-purple-900/20 blur-[150px] mix-blend-screen animate-float pointer-events-none" style={{ animationDelay: '-3s' }}></div>
+      <div className="absolute top-[40%] left-[60%] w-[30vw] h-[30vw] rounded-full bg-cyan-900/10 blur-[100px] mix-blend-screen animate-float pointer-events-none" style={{ animationDelay: '-1.5s' }}></div>
 
-        {/* Content wrapper ensures content sits on top of background */}
-        <div className="relative z-10 flex flex-col h-full flex-1 min-h-0">
-          {/* Render Navbar only if user is logged in */}
-          {user && <Navbar user={user} setUser={setUser} />}
-          
-          {/* Main content area */}
-          <main className="flex-1 flex flex-col p-4 min-h-0 overflow-y-auto">
+      <div className="relative z-10 flex flex-col h-full flex-1 min-h-0">
+        {user && <Navbar user={user} setUser={setUser} onViewProfile={setViewingProfileId} />}
+        
+        <main className="flex-1 flex flex-col min-h-0 overflow-y-auto custom-scrollbar">
           <Routes>
-            {/* If not logged in, show Login; otherwise redirect to Feed */}
             <Route path="/" element={!user ? <Login setUser={setUser} /> : <Navigate to="/feed" />} />
-            
-            {/* Protected Routes: Only accessible if user is logged in */}
-            <Route path="/feed" element={user ? <Feed user={user} /> : <Navigate to="/" />} />
-            <Route path="/messages" element={user ? <Messages user={user} /> : <Navigate to="/" />} />
+            <Route path="/feed" element={user ? <Feed user={user} onViewProfile={setViewingProfileId} /> : <Navigate to="/" />} />
+            <Route path="/messages" element={user ? <Messages user={user} activeChatUser={activeChatUser} setActiveChatUser={setActiveChatUser} /> : <Navigate to="/" />} />
             <Route path="/profile" element={user ? <Profile user={user} setUser={setUser} /> : <Navigate to="/" />} />
           </Routes>
         </main>
       </div>
-      </div>
-    </Router>
+
+      {viewingProfileId && (
+        <UserProfileModal
+          userId={viewingProfileId}
+          onClose={() => setViewingProfileId(null)}
+          currentUser={user}
+          setCurrentUser={setUser}
+          onStartChat={(targetUser) => {
+            setActiveChatUser(targetUser);
+            navigate('/messages');
+          }}
+        />
+      )}
+    </div>
   );
 }

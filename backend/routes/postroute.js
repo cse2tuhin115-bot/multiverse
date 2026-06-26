@@ -1,11 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const Post = require('../models/postmodel');
+const auth = require('../middleware/auth');
 
 // Get all posts
-router.get('/', async (req, res) => {
+router.get('/', auth, async (req, res) => {
   try {
-    // Populate replaces userId with the actual user data
     const posts = await Post.find().populate('userId', 'username profilePicture');
     res.json(posts);
   } catch (err) {
@@ -14,7 +14,7 @@ router.get('/', async (req, res) => {
 });
 
 // Get a specific post by ID
-router.get('/:id', async (req, res) => {
+router.get('/:id', auth, async (req, res) => {
   try {
     const post = await Post.findById(req.params.id).populate('userId', 'username profilePicture');
     if (!post) return res.status(404).json({ message: 'Post not found' });
@@ -25,9 +25,9 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create a new post
-router.post('/', async (req, res) => {
+router.post('/', auth, async (req, res) => {
   const post = new Post({
-    userId: req.body.userId,
+    userId: req.userId,
     content: req.body.content,
     image: req.body.image
   });
@@ -41,14 +41,14 @@ router.post('/', async (req, res) => {
 });
 
 // Like/Unlike a post
-router.put('/:id/like', async (req, res) => {
+router.put('/:id/like', auth, async (req, res) => {
   try {
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: 'Post not found' });
 
-    const userIdStr = req.body.userId.toString();
+    const userIdStr = req.userId.toString();
     if (!post.likes.some(id => id.toString() === userIdStr)) {
-      post.likes.push(req.body.userId);
+      post.likes.push(req.userId);
     } else {
       post.likes = post.likes.filter(id => id.toString() !== userIdStr);
     }
@@ -61,12 +61,15 @@ router.put('/:id/like', async (req, res) => {
 });
 
 // Update a post
-router.put('/:id', async (req, res) => {
+router.put('/:id', auth, async (req, res) => {
   try {
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: 'Post not found' });
     
-    // Only update content and image if provided
+    if (post.userId.toString() !== req.userId) {
+      return res.status(403).json({ message: 'You can only update your own post' });
+    }
+
     if (req.body.content !== undefined) post.content = req.body.content;
     if (req.body.image !== undefined) post.image = req.body.image;
 
@@ -78,10 +81,16 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete a post
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', auth, async (req, res) => {
   try {
-    const post = await Post.findByIdAndDelete(req.params.id);
+    const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: 'Post not found' });
+
+    if (post.userId.toString() !== req.userId) {
+      return res.status(403).json({ message: 'You can only delete your own post' });
+    }
+
+    await Post.findByIdAndDelete(req.params.id);
     res.json({ message: 'Post deleted' });
   } catch (err) {
     res.status(500).json({ message: err.message });
